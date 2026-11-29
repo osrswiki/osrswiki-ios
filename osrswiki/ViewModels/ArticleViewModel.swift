@@ -83,6 +83,7 @@ struct osrsArticleParsePayload: Sendable {
 enum osrsArticleNavigationDecision: Equatable {
     case appArticle(URL)
     case floorNumberingSettings
+    case mediaViewer(URL)
     case external(URL)
     case allow
 }
@@ -1175,6 +1176,7 @@ class ArticleViewModel: NSObject, ObservableObject {
     private var resolvedPageTitleForHistory: String?
     private var resolvedPageUrlForHistory: URL?
     var navigateToInternalArticle: ((URL) -> Void)?
+    @Published var pendingMediaViewer: osrsArticleMediaViewerSession?
     private var routedObservedArticleNavigationURLs = Set<String>()
     private var renderedArticleIdentityProbe: Timer?
     private var renderedArticleIdentityProbeAttempts = 0
@@ -1348,6 +1350,10 @@ class ArticleViewModel: NSObject, ObservableObject {
 
         if let articleURL = osrsArticleLinkRouter.appArticleURL(for: url) {
             return .appArticle(articleURL)
+        }
+
+        if let mediaURL = osrsArticleMediaURLResolver.mediaFileURL(from: url) {
+            return .mediaViewer(mediaURL)
         }
 
         if let externalWikiURL = osrsArticleLinkRouter.externalWikiURLForNonArticleAppAssetURL(url) {
@@ -3417,6 +3423,7 @@ class ArticleViewModel: NSObject, ObservableObject {
             "horizontal_scroll_interceptor.js",
             "image_area_cap.js",
             "osrs_article_tooltips.js",
+            "osrs_article_media_viewer.js",
             "responsive_videos.js",
             "article_audio_player.js",
             "mobile_article_polish.js",
@@ -3761,6 +3768,7 @@ class ArticleViewModel: NSObject, ObservableObject {
             "web/horizontal_scroll_interceptor.js",
             "web/image_area_cap.js",
             "web/osrs_article_tooltips.js",
+            "web/osrs_article_media_viewer.js",
             "web/responsive_videos.js",
             "web/article_audio_player.js",
             "web/mobile_article_polish.js",
@@ -4684,6 +4692,40 @@ extension ArticleViewModel: WKNavigationDelegate {
         pendingYouTubeEmbedURL = url
     }
 
+    func openMediaViewer(payload: Any) {
+        guard let session = osrsArticleMediaViewerSession.parse(payload) else {
+            return
+        }
+        pendingMediaViewer = session
+    }
+
+    func openMediaViewer(startingAt url: URL, in webView: WKWebView?) {
+        let fallback = osrsArticleMediaViewerSession.singleFile(url)
+        guard let webView else {
+            pendingMediaViewer = fallback
+            return
+        }
+        webView.evaluateJavaScript("JSON.stringify(window.osrsCollectArticleMedia ? window.osrsCollectArticleMedia() : [])") { [weak self] result, _ in
+            guard let self else { return }
+            if let json = result as? String,
+               let data = json.data(using: .utf8),
+               let rawItems = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                let items = rawItems.compactMap { osrsArticleMediaItem(json: $0) }
+                if !items.isEmpty {
+                    let title = osrsArticleMediaURLResolver.fileTitle(from: url)
+                    let index = items.firstIndex(where: { item in
+                        (!item.fileTitle.isEmpty && item.fileTitle == title) ||
+                            item.originalURL == osrsArticleMediaURLResolver.originalURL(from: url) ||
+                            item.thumbnailURL.absoluteString.contains(url.lastPathComponent)
+                    }) ?? 0
+                    self.pendingMediaViewer = osrsArticleMediaViewerSession(items: items, initialIndex: index)
+                    return
+                }
+            }
+            self.pendingMediaViewer = fallback
+        }
+    }
+
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         let timeString = DateFormatter.timeFormatter.string(from: Date())
         print("📊 [\(timeString)] ❌ WEBVIEW: didFail - Navigation failed after starting")
@@ -4874,6 +4916,16 @@ extension ArticleViewModel: WKNavigationDelegate {
                     object: nil,
                     userInfo: ["highlightFloorNumbering": true]
                 )
+            }
+            return .cancel
+
+        case .mediaViewer(let mediaURL):
+            guard navigationAction.navigationType == .linkActivated else {
+                return .cancel
+            }
+            webView.stopLoading()
+            DispatchQueue.main.async { [weak self] in
+                self?.openMediaViewer(startingAt: mediaURL, in: webView)
             }
             return .cancel
 

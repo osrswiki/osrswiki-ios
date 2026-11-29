@@ -280,6 +280,12 @@ private struct ArticleViewContent: View {
                 ShareSheet(items: [pageUrl])
             }
             .osrsYouTubePlayerSheet(url: $viewModel.pendingYouTubeEmbedURL)
+            .background {
+                osrsArticleMediaViewerPresenter(
+                    session: $viewModel.pendingMediaViewer,
+                    sourceWebView: viewModel.webView
+                )
+            }
             .overlay {
                 osrsContentsDrawerSimple(
                     isPresented: $isShowingTableOfContents,

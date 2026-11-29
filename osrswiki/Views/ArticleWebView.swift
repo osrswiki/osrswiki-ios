@@ -2954,6 +2954,8 @@ struct ArticleWebView: UIViewRepresentable {
             case "osrsFirstViewportSettled":
                 // Stopwatch-only; body reveal stays on FirstViewPainted / osrsFirstViewComplete.
                 parent.viewModel.markFirstViewportSettled(loadGeneration: firstViewGeneration(from: body))
+            case "osrsArticleMediaViewer":
+                parent.viewModel.openMediaViewer(payload: body)
             case "safariDebugger":
                 handleSafariDebuggerMessage(body)
             default:

@@ -565,6 +565,7 @@ final class osrsArticleLoadRegressionContractTests: XCTestCase {
         XCTAssertTrue(prefs.contains("static var lazyOffscreenArticleImages: Bool = true"))
         let htmlBuilder = try source(root, "platforms/ios/osrswiki/Services/osrsPageHtmlBuilder.swift")
         XCTAssertTrue(htmlBuilder.contains("web/article_image_lazy.js"))
+        XCTAssertTrue(htmlBuilder.contains("web/osrs_article_media_viewer.js"))
         XCTAssertTrue(htmlBuilder.contains("osrsLoadPerformancePrefs.lazyOffscreenArticleImages"))
         let warmer = try source(root, "platforms/ios/osrswiki/Services/osrsFirstViewAssetWarmer.swift")
         XCTAssertTrue(warmer.contains("eagerOnly: osrsLoadPerformancePrefs.lazyOffscreenArticleImages"))

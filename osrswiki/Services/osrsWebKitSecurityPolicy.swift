@@ -23,7 +23,8 @@ enum osrsWebKitSecurityPolicy {
         "osrsCalculatorApi",
         "osrsLiveAssetWarm",
         "osrsFirstViewComplete",
-        "osrsFirstViewportSettled"
+        "osrsFirstViewportSettled",
+        "osrsArticleMediaViewer"
     ]
 
     static let diagnosticHandlerNames: Set<String> = [

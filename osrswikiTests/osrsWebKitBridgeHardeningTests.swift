@@ -366,31 +366,21 @@ final class osrsWebKitBridgeHardeningTests: XCTestCase {
 
     @MainActor
     func testWebViewDelegateDecisionCancelsAppAssetsNonArticleNamespacesWithTrustedWikiURL() throws {
-        let cases: [(source: String, expected: String)] = [
-            (
-                "app-assets://localhost/w/File:Blood_Moon.png",
-                "https://oldschool.runescape.wiki/w/File:Blood_Moon.png"
-            ),
-            (
-                "app-assets://localhost/w/Media:Blood_Moon.png",
-                "https://oldschool.runescape.wiki/w/Media:Blood_Moon.png"
-            ),
-            (
-                "app-assets://localhost/w/Special:RandomRootpage/main",
-                "https://oldschool.runescape.wiki/w/Special:RandomRootpage/main"
-            )
-        ]
-
-        for testCase in cases {
-            let sourceURL = try XCTUnwrap(URL(string: testCase.source))
-            let expectedURL = try XCTUnwrap(URL(string: testCase.expected))
-
-            XCTAssertEqual(
-                ArticleViewModel.articleNavigationDecision(for: sourceURL),
-                .external(expectedURL),
-                testCase.source
-            )
-        }
+        let fileURL = try XCTUnwrap(URL(string: "app-assets://localhost/w/File:Blood_Moon.png"))
+        let mediaURL = try XCTUnwrap(URL(string: "app-assets://localhost/w/Media:Blood_Moon.png"))
+        let specialURL = try XCTUnwrap(URL(string: "app-assets://localhost/w/Special:RandomRootpage/main"))
+        XCTAssertEqual(
+            ArticleViewModel.articleNavigationDecision(for: fileURL),
+            .mediaViewer(try XCTUnwrap(URL(string: "https://oldschool.runescape.wiki/w/File:Blood_Moon.png")))
+        )
+        XCTAssertEqual(
+            ArticleViewModel.articleNavigationDecision(for: mediaURL),
+            .mediaViewer(try XCTUnwrap(URL(string: "https://oldschool.runescape.wiki/w/Media:Blood_Moon.png")))
+        )
+        XCTAssertEqual(
+            ArticleViewModel.articleNavigationDecision(for: specialURL),
+            .external(try XCTUnwrap(URL(string: "https://oldschool.runescape.wiki/w/Special:RandomRootpage/main")))
+        )
     }
 
     @MainActor
@@ -543,6 +533,7 @@ final class osrsWebKitBridgeHardeningTests: XCTestCase {
         XCTAssertTrue(osrsWebKitSecurityPolicy.productionHandlerNames.contains("osrsLiveAssetWarm"))
         XCTAssertTrue(osrsWebKitSecurityPolicy.productionHandlerNames.contains("osrsFirstViewComplete"))
         XCTAssertTrue(osrsWebKitSecurityPolicy.productionHandlerNames.contains("osrsFirstViewportSettled"))
+        XCTAssertTrue(osrsWebKitSecurityPolicy.productionHandlerNames.contains("osrsArticleMediaViewer"))
 
         XCTAssertFalse(osrsWebKitSecurityPolicy.productionHandlerNames.contains("safariDebugger"))
         XCTAssertFalse(osrsWebKitSecurityPolicy.isWebViewInspectionEnabled)
